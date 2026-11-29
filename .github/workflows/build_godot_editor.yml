@@ -151,14 +151,28 @@ jobs:
           mkdir -p Payload
           ditto build_ios/derived/Build/Products/Release-iphoneos/GodotEditor.app Payload/GodotEditor.app
 
+          # Auto-locate Godot's real PNG icon inside the repo
+          SRC_ICON=""
+          for f in main/app_icon.png misc/dist/ios_xcode/Images.xcassets/AppIcon.appiconset/icon-1024.png; do
+            if [ -f "$f" ]; then
+              SRC_ICON="$f"
+              break
+            fi
+          done
+          if [ -z "$SRC_ICON" ]; then
+            SRC_ICON=$(find . -maxdepth 5 -name "*icon*.png" -size +5k | head -n 1)
+          fi
+          echo "Using icon source: $SRC_ICON"
+          test -f "$SRC_ICON"
+
           # Embed both base and @2x/@3x PNGs so LiveContainer finds the icon regardless of lookup style
-          sips -s format png -z 180 180 icon.png --out Payload/GodotEditor.app/Icon.png
-          sips -s format png -z 120 120 icon.png --out Payload/GodotEditor.app/AppIcon60x60.png
-          sips -s format png -z 120 120 icon.png --out Payload/GodotEditor.app/AppIcon60x60@2x.png
-          sips -s format png -z 180 180 icon.png --out Payload/GodotEditor.app/AppIcon60x60@3x.png
-          sips -s format png -z 152 152 icon.png --out Payload/GodotEditor.app/AppIcon76x76.png
-          sips -s format png -z 152 152 icon.png --out Payload/GodotEditor.app/AppIcon76x76@2x.png
-          sips -s format png -z 167 167 icon.png --out Payload/GodotEditor.app/AppIcon83.5x83.5@2x.png
+          sips -s format png -z 180 180 "$SRC_ICON" --out Payload/GodotEditor.app/Icon.png
+          sips -s format png -z 120 120 "$SRC_ICON" --out Payload/GodotEditor.app/AppIcon60x60.png
+          sips -s format png -z 120 120 "$SRC_ICON" --out Payload/GodotEditor.app/AppIcon60x60@2x.png
+          sips -s format png -z 180 180 "$SRC_ICON" --out Payload/GodotEditor.app/AppIcon60x60@3x.png
+          sips -s format png -z 152 152 "$SRC_ICON" --out Payload/GodotEditor.app/AppIcon76x76.png
+          sips -s format png -z 152 152 "$SRC_ICON" --out Payload/GodotEditor.app/AppIcon76x76@2x.png
+          sips -s format png -z 167 167 "$SRC_ICON" --out Payload/GodotEditor.app/AppIcon83.5x83.5@2x.png
           ls -lh Payload/GodotEditor.app/*.png
 
           PLIST="Payload/GodotEditor.app/Info.plist"
