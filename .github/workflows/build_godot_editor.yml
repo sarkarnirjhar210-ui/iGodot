@@ -151,12 +151,15 @@ jobs:
           mkdir -p Payload
           ditto build_ios/derived/Build/Products/Release-iphoneos/GodotEditor.app Payload/GodotEditor.app
 
-          # Embed loose PNG icons without Assets.car so LiveContainer loads the Godot logo directly
-          sips -z 120 120 icon.png --out Payload/GodotEditor.app/AppIcon60x60@2x.png
-          sips -z 180 180 icon.png --out Payload/GodotEditor.app/AppIcon60x60@3x.png
-          sips -z 152 152 icon.png --out Payload/GodotEditor.app/AppIcon76x76@2x.png
-          sips -z 167 167 icon.png --out Payload/GodotEditor.app/AppIcon83.5x83.5@2x.png
-          sips -z 180 180 icon.png --out Payload/GodotEditor.app/Icon.png
+          # Embed both base and @2x/@3x PNGs so LiveContainer finds the icon regardless of lookup style
+          sips -s format png -z 180 180 icon.png --out Payload/GodotEditor.app/Icon.png
+          sips -s format png -z 120 120 icon.png --out Payload/GodotEditor.app/AppIcon60x60.png
+          sips -s format png -z 120 120 icon.png --out Payload/GodotEditor.app/AppIcon60x60@2x.png
+          sips -s format png -z 180 180 icon.png --out Payload/GodotEditor.app/AppIcon60x60@3x.png
+          sips -s format png -z 152 152 icon.png --out Payload/GodotEditor.app/AppIcon76x76.png
+          sips -s format png -z 152 152 icon.png --out Payload/GodotEditor.app/AppIcon76x76@2x.png
+          sips -s format png -z 167 167 icon.png --out Payload/GodotEditor.app/AppIcon83.5x83.5@2x.png
+          ls -lh Payload/GodotEditor.app/*.png
 
           PLIST="Payload/GodotEditor.app/Info.plist"
           /usr/libexec/PlistBuddy -c "Delete :CFBundleIcons" "$PLIST" 2>/dev/null || true
@@ -172,13 +175,14 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons dict" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon dict" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon60x60" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:0 string Icon.png" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons:CFBundlePrimaryIcon:CFBundleIconFiles:1 string AppIcon60x60" "$PLIST"
 
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad dict" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon dict" "$PLIST"
           /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles array" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles:0 string AppIcon76x76" "$PLIST"
-          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles:1 string AppIcon83.5x83.5" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles:0 string Icon.png" "$PLIST"
+          /usr/libexec/PlistBuddy -c "Add :CFBundleIcons~ipad:CFBundlePrimaryIcon:CFBundleIconFiles:1 string AppIcon76x76" "$PLIST"
 
           zip -qry GodotEditor.ipa Payload
           zip -T GodotEditor.ipa
