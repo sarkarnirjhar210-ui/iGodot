@@ -16,7 +16,7 @@ for ds_cpp in [Path("servers/display/display_server.cpp"), Path("servers/display
                 print(f"Silenced iOS mouse warning spam in {ds_cpp}")
         break
 
-# 2. Add 1-finger orbit + 2-finger pinch-to-zoom (joysticks handle pan/movement)
+# 2. Add 1-finger orbit + 2-finger pinch-to-zoom with automatic stale-touch reset
 patched_3d = False
 for p in Path("editor").rglob("node_3d_editor_plugin.cpp"):
     text = p.read_text()
@@ -25,13 +25,17 @@ for p in Path("editor").rglob("node_3d_editor_plugin.cpp"):
         break
 
     pattern = re.compile(r'(void\s+Node3DEditorViewport::_sinput\s*\(\s*const\s+Ref<InputEvent>\s*&\s*p_event\s*\)\s*\{)')
-    inject = r"""\1
+    inject = r"""
 #ifdef IOS_ENABLED
 	{
 		static HashMap<int, Vector2> igodot_touches;
 		Ref<InputEventScreenTouch> st = p_event;
 		if (st.is_valid()) {
 			if (st->is_pressed()) {
+				// Reset stale fingers if a fresh primary touch starts
+				if (st->get_index() == 0) {
+					igodot_touches.clear();
+				}
 				igodot_touches[st->get_index()] = st->get_position();
 			} else {
 				igodot_touches.erase(st->get_index());
@@ -40,6 +44,9 @@ for p in Path("editor").rglob("node_3d_editor_plugin.cpp"):
 
 		Ref<InputEventScreenDrag> sd = p_event;
 		if (sd.is_valid()) {
+			if (igodot_touches.size() > 2) {
+				igodot_touches.clear();
+			}
 			Vector2 prev_pos = igodot_touches.has(sd->get_index()) ? igodot_touches[sd->get_index()] : sd->get_position();
 			igodot_touches[sd->get_index()] = sd->get_position();
 
@@ -81,10 +88,10 @@ for p in Path("editor").rglob("node_3d_editor_plugin.cpp"):
 	}
 #endif"""
 
-    new_text, count = pattern.subn(inject, text, count=1)
+    new_text, count = pattern.subn(lambda m: m.group(1) + inject, text, count=1)
     if count > 0:
         p.write_text(new_text)
-        print(f"Patched 3D touch controls in {p}")
+        print(f"Patched 3D touch controls with stale-touch reset in {p}")
         patched_3d = True
         break
 
@@ -115,9 +122,8 @@ static IGodotLongPressState igodot_lp;
 """
         text = text[:insert_pos] + lp_state + text[insert_pos:]
 
-        # Track touch press/release/drag in Input::_parse_input_event_impl (takes standard Ref<InputEvent>)
         parse_pat = re.compile(r'(void\s+Input::_parse_input_event_impl\s*\([^)]*\)\s*\{)', re.DOTALL)
-        parse_inj = r"""\1
+        parse_inj = r"""
 #ifdef IOS_ENABLED
 	{
 		Ref<InputEventScreenTouch> lp_st = p_event;
@@ -143,11 +149,10 @@ static IGodotLongPressState igodot_lp;
 		}
 	}
 #endif"""
-        text, c1 = parse_pat.subn(parse_inj, text, count=1)
+        text, c1 = parse_pat.subn(lambda m: m.group(1) + parse_inj, text, count=1)
 
-        # Fire right-click in Input::flush_buffered_events
         flush_pat = re.compile(r'(void\s+Input::flush_buffered_events\s*\(\s*\)\s*\{)')
-        flush_inj = r"""\1
+        flush_inj = r"""
 #ifdef IOS_ENABLED
 	if (igodot_lp.active && !igodot_lp.fired && (OS::get_singleton()->get_ticks_msec() - igodot_lp.start_msec) >= 500) {
 		igodot_lp.fired = true;
@@ -179,7 +184,7 @@ static IGodotLongPressState igodot_lp;
 		parse_input_event(Ref<InputEvent>(mb_up));
 	}
 #endif"""
-        text, c2 = flush_pat.subn(flush_inj, text, count=1)
+        text, c2 = flush_pat.subn(lambda m: m.group(1) + flush_inj, text, count=1)
 
         if c1 == 0 or c2 == 0:
             raise RuntimeError(f"Failed to patch long-press in core/input/input.cpp (c1={c1}, c2={c2})")
